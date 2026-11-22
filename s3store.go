@@ -131,7 +131,7 @@ func (s KV) Get(ctx context.Context, key string) ([]byte, error) {
 
 	obj, err := s.client.GetObject(ctx, &s3.GetObjectInput{
 		Bucket: &s.bucket,
-		Key:    value.Ptr(s.key.Encode(key)),
+		Key:    new(s.key.Encode(key)),
 	})
 	if obj != nil && obj.Body != nil {
 		defer func() { io.Copy(io.Discard, obj.Body); obj.Body.Close() }()
@@ -150,7 +150,7 @@ func (s KV) Has(ctx context.Context, keys ...string) (blob.KeySet, error) {
 	for _, key := range keys {
 		_, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
 			Bucket: &s.bucket,
-			Key:    value.Ptr(s.key.Encode(key)),
+			Key:    new(s.key.Encode(key)),
 		})
 		if isNotExist(err) {
 			continue
@@ -174,7 +174,7 @@ func (s KV) Put(ctx context.Context, opts blob.PutOptions) error {
 
 	if _, err := s.client.PutObject(ctx, &s3.PutObjectInput{
 		Bucket: &s.bucket,
-		Key:    value.Ptr(s.key.Encode(opts.Key)),
+		Key:    new(s.key.Encode(opts.Key)),
 		Body:   bytes.NewReader(opts.Data),
 	}); err != nil {
 		return err
@@ -190,7 +190,7 @@ func (s KV) Delete(ctx context.Context, key string) error {
 
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: &s.bucket,
-		Key:    value.Ptr(s.key.Encode(key)),
+		Key:    new(s.key.Encode(key)),
 	})
 	return err
 }
@@ -203,7 +203,7 @@ func (s KV) keyExists(ctx context.Context, key string) error {
 
 	obj, err := s.client.HeadObject(ctx, &s3.HeadObjectInput{
 		Bucket: &s.bucket,
-		Key:    value.Ptr(s.key.Encode(key)),
+		Key:    new(s.key.Encode(key)),
 	})
 	if isNotExist(err) {
 		return blob.KeyNotFound(key)
@@ -222,15 +222,15 @@ func (s KV) List(ctx context.Context, start string) iter.Seq2[string, error] {
 	return func(yield func(string, error) bool) {
 		in := &s3.ListObjectsV2Input{
 			Bucket:     &s.bucket,
-			StartAfter: value.Ptr(prevKey(s.key.Start(start))),
-			MaxKeys:    value.Ptr[int32](256),
+			StartAfter: new(prevKey(s.key.Start(start))),
+			MaxKeys:    new(int32(256)),
 
 			// N.B. The S3 API really does mean "after" the selected key, so if we
 			// want to use start as a starting point we have to find a key prior to
 			// it in the sequence.
 		}
 		if s.key.Prefix != "" {
-			in.Prefix = value.Ptr(s.key.Prefix + "/")
+			in.Prefix = new(s.key.Prefix + "/")
 		}
 		req := s3.NewListObjectsV2Paginator(s.client, in)
 		for req.HasMorePages() {
